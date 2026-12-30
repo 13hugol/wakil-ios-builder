@@ -1,0 +1,68 @@
+name: Publish Built IPA Artifact to Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      version_label:
+        required: true
+        type: string
+      upstream_sha:
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifact from previous run
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          name: Wakil-v${{ inputs.version_label }}-unsigned.ipa
+          path: dist
+
+      - name: Verify SHA-256 and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          ls -lh
+          IPA_NAME="Wakil-v${{ inputs.version_label }}-unsigned.ipa"
+          EXPECTED="$(awk '{print $1}' "${IPA_NAME}.sha256")"
+          ACTUAL="$(sha256sum "${IPA_NAME}" | awk '{print $1}')"
+          test "$EXPECTED" = "$ACTUAL"
+          NOTES=$(cat <<EOF
+          Unsigned iOS build of **Wakil** \`v${{ inputs.version_label }}+16\`.
+
+          - **Source:** \`laliguras101/WakilAI@${{ inputs.upstream_sha }}\` (\`main\`)
+          - **Bundle ID:** \`np.gov.wakil.wakil-ai\`
+          - **Min iOS:** 15.0
+          - **SHA-256:** \`${ACTUAL}\`
+
+          ### How to install (no paid Apple Developer account needed)
+          This \`.ipa\` is **unsigned**, so iOS requires re-signing when installing:
+          - **Sideloadly** (Windows/macOS), **AltStore**, or **SideStore** using your own Apple ID.
+          - Note: iOS push notifications (APNs) require an Apple Developer provisioning profile with Push Notifications capability enabled.
+          EOF
+          )
+          if gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.tag }}" "${IPA_NAME}" "${IPA_NAME}.sha256" -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
+          else
+            gh release create "${{ inputs.tag }}" "${IPA_NAME}" "${IPA_NAME}.sha256" \
+              -R "$GITHUB_REPOSITORY" \
+              --title "Wakil iOS v${{ inputs.version_label }} (unsigned)" \
+              --notes "$NOTES" \
+              --latest
+          fi
