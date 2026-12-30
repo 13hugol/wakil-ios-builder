@@ -99,9 +99,11 @@ jobs:
             puts "Linked GoogleService-Info.plist into Runner Resources phase"
           '
 
-      - name: Fetch Flutter dependencies
+      - name: Fetch and align FlutterFire dependencies
         working-directory: app
-        run: flutter pub get
+        run: |
+          flutter pub get
+          flutter pub upgrade firebase_core firebase_auth cloud_firestore firebase_app_check firebase_messaging
 
       - name: Build unsigned iOS release
         working-directory: app
