@@ -109,7 +109,7 @@ jobs:
         working-directory: app
         run: |
           set +e
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign -v > /tmp/flutter_ios.log 2>&1
           status=$?
           set -e
           if [ "$status" -ne 0 ] && [ -f ios/Podfile ]; then
@@ -117,10 +117,20 @@ jobs:
             python3 "$GITHUB_WORKSPACE/builder/.github/scripts/patch_ios.py" "$GITHUB_WORKSPACE/app" "${{ inputs.bundle_id || 'np.gov.wakil.wakil-ai' }}" podfile
             rm -rf ios/Pods ios/Podfile.lock
             (cd ios && pod install --repo-update)
-            flutter build ios --release --no-codesign
-          elif [ "$status" -ne 0 ]; then
+            set +e
+            flutter build ios --release --no-codesign -v > /tmp/flutter_ios.log 2>&1
+            status=$?
+            set -e
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "=== XCODE / SIGNING DIAGNOSTICS ==="
+            grep -iE "error:|signing|provisioning|development team|failed to|undefined symbol|not found" /tmp/flutter_ios.log | tail -n 120 || true
+            echo "=== LOG TAIL ==="
+            tail -n 60 /tmp/flutter_ios.log || true
             exit "$status"
           fi
+          echo "=== BUILD SUMMARY ==="
+          tail -n 20 /tmp/flutter_ios.log || true
 
       - name: Package unsigned IPA and checksum
         run: |

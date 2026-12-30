@@ -60,9 +60,34 @@ def patch_pbxproj(app_dir: Path, bundle_id: str, min_ios: str = "15.0") -> None:
     text = new_text
     print(f"Checked IPHONEOS_DEPLOYMENT_TARGET ({count} entries, min {min_ios})")
 
-    # Keep automatic signing off when doing --no-codesign builds so Xcode
-    # doesn't complain about a missing Development Team during archive/compile.
+    # Disable code signing in project build settings so --no-codesign builds
+    # never fail asking for a Development Team / Provisioning Profile.
+    text = text.replace(
+        '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";',
+        'CODE_SIGNING_ALLOWED = NO;\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGN_IDENTITY = "";\n\t\t\t\tEXPANDED_CODE_SIGN_IDENTITY = "";',
+    )
+    text = text.replace("CODE_SIGN_STYLE = Automatic;", "CODE_SIGN_STYLE = Manual;")
     pbxproj.write_text(text, encoding="utf-8")
+
+    # Also enforce unsigned settings via Flutter's Release.xcconfig so Xcode
+    # propagates them across target configurations.
+    release_xcconfig = app_dir / "ios" / "Flutter" / "Release.xcconfig"
+    if release_xcconfig.exists():
+        cfg = release_xcconfig.read_text(encoding="utf-8")
+        marker = "// WAKIL_UNSIGNED_BUILD"
+        if marker not in cfg:
+            cfg = (
+                cfg.rstrip()
+                + f"\n\n{marker}\n"
+                + "CODE_SIGNING_ALLOWED = NO\n"
+                + "CODE_SIGNING_REQUIRED = NO\n"
+                + "CODE_SIGN_IDENTITY =\n"
+                + "EXPANDED_CODE_SIGN_IDENTITY =\n"
+                + "PROVISIONING_PROFILE_SPECIFIER =\n"
+                + "DEVELOPMENT_TEAM =\n"
+            )
+            release_xcconfig.write_text(cfg, encoding="utf-8")
+            print("Patched ios/Flutter/Release.xcconfig for unsigned build")
 
 
 def patch_info_plist(app_dir: Path, firebase_plist: dict) -> None:
