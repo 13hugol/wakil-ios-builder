@@ -183,11 +183,12 @@ jobs:
           - Note: iOS push notifications (APNs) require an Apple Developer provisioning profile with Push Notifications capability enabled.
           EOF
           )
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${IPA_NAME}" "${IPA_NAME}.sha256" --clobber
-            gh release edit "$TAG" --notes "$NOTES"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${IPA_NAME}" "${IPA_NAME}.sha256" -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
           else
             gh release create "$TAG" "${IPA_NAME}" "${IPA_NAME}.sha256" \
+              -R "$GITHUB_REPOSITORY" \
               --title "Wakil iOS v${VERSION_NAME} (unsigned)" \
               --notes "$NOTES" \
               --latest
