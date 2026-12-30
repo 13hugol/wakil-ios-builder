@@ -103,7 +103,8 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter pub upgrade firebase_core firebase_auth cloud_firestore firebase_app_check firebase_messaging
+          flutter pub upgrade firebase_core firebase_core_platform_interface firebase_auth firebase_auth_platform_interface cloud_firestore cloud_firestore_platform_interface firebase_app_check firebase_app_check_platform_interface firebase_messaging firebase_messaging_platform_interface
+          grep -E "^  (firebase_|cloud_firestore)" pubspec.lock -A 2 || true
 
       - name: Build unsigned iOS release
         working-directory: app
